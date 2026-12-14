@@ -1,0 +1,90 @@
+"""Stage 0a: build data/raw/market/financial_wide.csv from the original source files.
+
+Sources (kept unchanged in data/raw/market/source/):
+  * FINRA / Morningstar market data (finra-markets.morningstar.com) daily files:
+      NVDA_FINRA_adjusted.csv, INTC_FINRA_adjusted.csv  (split-adjusted closes; the
+      Split column marks the split dates), META_FINRA_adjusted.csv (no splits in the sample)
+  * FRED series: SP500_FRED.csv (SP500) and VIXCLS_FRED.csv (VIXCLS)
+  * superseded / holds the earlier unadjusted NVDA/INTC downloads (not used).
+
+Steps: clean prices, drop placeholder rows without a close (earnings-only rows),
+verify that every close series is split-adjusted (no one-day jump at a split date),
+inner-join on common trading days, compute log returns, next-day direction and
+lagged returns, and drop rows made incomplete by lagging/shifting.
+"""
+from functools import reduce
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "data/raw/market/source"
+OUTPUT = ROOT / "data/raw/market/financial_wide.csv"
+LAGS = [1, 2, 3, 5]
+
+
+def load(file, date_col, price_col="Close", vol_col=None):
+    df = pd.read_csv(SRC / file, parse_dates=[date_col], encoding="utf-8-sig", index_col=False).rename(columns={date_col: "Date"})
+    if price_col in df.columns:
+        df[price_col] = df[price_col].replace(r"[\$,]", "", regex=True).astype(float)
+    if vol_col and vol_col in df.columns:
+        df[vol_col] = df[vol_col].replace(r"[,]", "", regex=True).astype(float)
+    df = df.dropna(subset=[price_col]).sort_values("Date").drop_duplicates("Date")
+    return df
+
+
+def check_adjusted(name, frame, col):
+    """Closes must be continuous across splits (i.e. already split-adjusted)."""
+    ratio = frame[col] / frame[col].shift(1)
+    print(f"{name}: {len(frame)} priced days; largest one-day close ratio {ratio.max():.3f}, smallest {ratio.min():.3f}")
+    if ((ratio > 1.8) | (ratio < 0.55)).any():
+        bad = frame.loc[(ratio > 1.8) | (ratio < 0.55), "Date"].dt.date.tolist()
+        raise ValueError(f"{name} closes look unadjusted for a split near {bad}")
+
+
+def main():
+    meta = load("META_FINRA_adjusted.csv", "Date", "Close", "Volume")
+    nvda = load("NVDA_FINRA_adjusted.csv", "Date", "Close", "Volume")
+    intc = load("INTC_FINRA_adjusted.csv", "Date", "Close", "Volume")
+    sp500 = load("SP500_FRED.csv", "observation_date", "SP500")
+    vix = load("VIXCLS_FRED.csv", "observation_date", "VIX")
+
+    meta = meta[["Date", "Close", "Volume"]].rename(columns={"Close": "META_Close", "Volume": "META_Volume"})
+    nvda = nvda[["Date", "Close", "Volume"]].rename(columns={"Close": "NVDA_Close", "Volume": "NVDA_Volume"})
+    intc = intc[["Date", "Close", "Volume"]].rename(columns={"Close": "INTC_Close", "Volume": "INTC_Volume"})
+    sp500 = sp500[["Date", "SP500"]].rename(columns={"SP500": "SP500_Close"})
+    vix = vix[["Date", "VIX"]].rename(columns={"VIX": "VIX_Close"})
+    print("Rows before merge  META/NVDA/INTC/SP500/VIX:", len(meta), len(nvda), len(intc), len(sp500), len(vix))
+
+    for name, frame, col in (("META", meta, "META_Close"), ("NVDA", nvda, "NVDA_Close"), ("INTC", intc, "INTC_Close")):
+        check_adjusted(name, frame, col)
+
+    df = reduce(lambda l, r: pd.merge(l, r, on="Date", how="inner"), [meta, nvda, intc, sp500, vix])
+    df = df.sort_values("Date").reset_index(drop=True)
+    print(f"Rows after inner join on common trading days: {len(df)}")
+    print("Missing values after merge:", int(df.isna().sum().sum()))
+
+    returns = ["META_Close", "NVDA_Close", "INTC_Close", "SP500_Close"]
+    for col in returns:
+        assert (df[col] > 0).all()
+        df[f"{col}_LogReturn"] = np.log(df[col] / df[col].shift(1))
+    ret_cols = [f"{c}_LogReturn" for c in returns]
+    for col in ret_cols:
+        nxt = df[col].shift(-1)
+        df[f"{col}_NextDayDir"] = (nxt > 0).astype(float).where(nxt.notna())  # last day has no next day -> dropped below
+    for col in ret_cols:
+        for lag in LAGS:
+            df[f"{col}_Lag{lag}"] = df[col].shift(lag)
+
+    before = len(df)
+    df = df.dropna()
+    print(f"Rows before/after dropping incomplete lag rows: {before}/{len(df)}")
+    print(f"Date range: {df['Date'].min().date()} to {df['Date'].max().date()}")
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(OUTPUT, index=False)
+    print(f"Wrote {len(df):,} rows to {OUTPUT.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()
