@@ -1,0 +1,7 @@
+# Only needed for stages 0b/0c (news collection and FinBERT scoring)
+requests
+python-dotenv
+beautifulsoup4
+tqdm
+torch
+transformers

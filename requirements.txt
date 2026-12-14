@@ -1,0 +1,11 @@
+pandas
+scikit-learn
+joblib
+streamlit
+plotly
+scipy
+statsmodels
+xgboost
+matplotlib
+tabulate
+python-pptx

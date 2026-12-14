@@ -1,0 +1,32 @@
+# Local environments and Python caches
+new_finbert_env/
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# Generated pipeline artifacts (rebuild with `make`)
+data/interim/
+data/processed/
+data/raw/news/news_sentiment.csv
+data/raw/news/source/tech_news_2021_2025.csv
+models/*.joblib
+reports/*.json
+reports/figures/
+archive/
+scripts/13_simulation_study copy.py
+scripts/18_xgboost_overfit_repair.py
+scripts/information_dimensions_empirical.py
+
+# Local secrets and credentials
+.env
+.env.*
+!.env.example
+.aws/credentials
+credentials.json
+secrets.json
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
