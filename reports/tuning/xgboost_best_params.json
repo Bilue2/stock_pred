@@ -1,0 +1,30 @@
+{
+  "colsample_bytree": 0.7,
+  "learning_rate": 0.046384712435323404,
+  "max_depth": 5,
+  "min_child_weight": 7,
+  "n_estimators": 333,
+  "reg_lambda": 1.0921258680925696,
+  "subsample": 0.6,
+  "cv_mean_roc_auc": 0.5228968756597426,
+  "cv_std_roc_auc": 0.02680167493008603,
+  "cv_n_splits": 5,
+  "purge_gap_dates": 1,
+  "random_state": 491,
+  "validation_original_model": {
+    "accuracy": 0.5260770975056689,
+    "f1": 0.5485961123110151,
+    "roc_auc": 0.5284621744522531,
+    "log_loss": 0.7278028726577759
+  },
+  "validation_bootstrap_ensemble": {
+    "accuracy": 0.5079365079365079,
+    "f1": 0.5392781316348195,
+    "roc_auc": 0.5181479950392724,
+    "log_loss": 0.7195413112640381
+  },
+  "bootstrap_block_length": 5,
+  "bootstrap_replicates": 30,
+  "n_iter": 60,
+  "selection_metric": "roc_auc"
+}
