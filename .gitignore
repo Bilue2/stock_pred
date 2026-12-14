@@ -4,7 +4,7 @@ __pycache__/
 *.py[cod]
 .DS_Store
 
-# Generated pipeline artifacts (rebuild with `make`)
+# Generated pipeline artifacts
 data/interim/
 data/processed/
 data/raw/news/news_sentiment.csv
@@ -13,20 +13,9 @@ models/*.joblib
 reports/*.json
 reports/figures/
 archive/
-scripts/13_simulation_study copy.py
-scripts/18_xgboost_overfit_repair.py
-scripts/information_dimensions_empirical.py
+
 
 # Local secrets and credentials
 .env
 .env.*
-!.env.example
-.aws/credentials
-credentials.json
-secrets.json
-*.pem
-*.key
-*.p12
-*.pfx
-id_rsa
-id_ed25519
+
